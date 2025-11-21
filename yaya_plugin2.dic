@@ -1,0 +1,910 @@
+//******************************************************************************
+/*
+PLUGIN/2.0����X�N���v�g for YAYA
+����
+ver. date     noted
+1.0  20080422 Initial Impl. by C.Ponapalt
+1.1  20080511 ScriptOption / EventOption
+*/
+//******************************************************************************
+
+
+//------------------------------------------------------------------------------
+//�ȉ���define�͊�{�I�ɘM��Ȃ��ŉ�����
+//------------------------------------------------------------------------------
+
+// ����/������萔
+#define	C_CRLF2		C_CRLF+C_CRLF					/* ���s�R�[�hx2   */
+#define	C_CRLF		CHR(0xd)+CHR(0xa)				/* ���s�R�[�h     */
+#define	C_BYTE1		CHR(0x1)						/* �o�C�g�l1      */
+
+//******************************************************************************
+// load
+//******************************************************************************
+
+//------------------------------------------------------------------------------
+//�֐����Fload
+//�@�\�@�F���[�h���̏���
+//------------------------------------------------------------------------------
+load
+{
+	REQ.COMMAND   = "LOAD"
+	REQ.PROTOCOL  = "AYA/5.0"
+	var.req.key   = (IARRAY, "Path")
+	var.req.value = (IARRAY, _argv[0])
+	
+	var.lib.result = ''
+	
+	// ����N�����̏�����
+	SAORI.DllList         = IARRAY
+	basewarename          = ''
+	basewarenameex        = ''
+	sender                = ''
+	status                = ''
+
+	S_CHARSET = GETSETTING('charset.output')
+	
+	tempvarname = IARRAY
+	
+	//����
+	_a = GETFUNCLIST('OnSystemLoad')
+	_n = ARRAYSIZE(_a)
+	for _i = 0 ; _i < _n ; _i++
+	{
+		EVAL(_a[_i])
+	}
+	
+	//�݊�
+	_a = GETFUNCLIST('OnPluginLoad')
+	_n = ARRAYSIZE(_a)
+	for _i = 0 ; _i < _n ; _i++
+	{
+		EVAL(_a[_i])
+	}
+	
+	PluginLoad
+}
+
+//******************************************************************************
+//unload
+//******************************************************************************
+
+//------------------------------------------------------------------------------
+//�֐����Funload
+//�@�\�@�F�I������
+//------------------------------------------------------------------------------
+unload
+{
+	REQ.COMMAND   = "UNLOAD"
+	REQ.PROTOCOL  = "AYA/5.0"
+	var.req.key   = IARRAY
+	var.req.value = IARRAY
+
+	//�݊�
+	_a = GETFUNCLIST('OnPluginUnload')
+	_n = ARRAYSIZE(_a)
+	for _i = _n-1 ; _i >= 0 ; _i--
+	{
+		EVAL(_a[_i])
+	}
+
+	//����
+	_a = GETFUNCLIST('OnSystemUnload')
+	_n = ARRAYSIZE(_a)
+	for _i = _n-1 ; _i >= 0 ; _i--
+	{
+		EVAL(_a[_i])
+	}
+
+	// �ۑ�����K�v�̂Ȃ��ϐ����폜
+	ERASEVAR('REQ.COMMAND'  )
+	ERASEVAR('REQ.PROTOCOL' )
+	ERASEVAR('var.req.key'  )
+	ERASEVAR('var.req.value')
+
+	ERASEVAR('LIB.PROTOCOL'  )
+	ERASEVAR('LIB.STATUSCODE')
+	ERASEVAR('var.lib.key'   )
+	ERASEVAR('var.lib.value' )
+	ERASEVAR('var.lib.result')
+
+	ERASEVAR('PLUGINFW.Eventid'    )
+	ERASEVAR('SAORI.DllList')
+
+	ERASEVAR('basewarename')
+	ERASEVAR('basewarenameex')
+	ERASEVAR('sender')
+	ERASEVAR('status')
+	
+	ERASEVAR('S_CHARSET')
+	
+	ERASEVAR('res_securitylevel')
+	ERASEVAR('res_reference')
+	ERASEVAR('res_marker')
+	ERASEVAR('res_event')
+	ERASEVAR('res_event_option')
+	ERASEVAR('res_script_option')
+	ERASEVAR('res_target')
+
+	_n = ARRAYSIZE(tempvarname)
+	for _i = 0 ; _i < _n ; _i++ {
+		ERASEVAR("%(tempvarname[_i])")
+	}
+	ERASEVAR('tempvarname')
+	
+	PLUGINFW.ClearReferenceVariable
+	PLUGINFW.ClearValueexVariable
+	
+	PluginUnload
+}
+
+//------------------------------------------------------------------------------
+//�֐����FAyaTest.Eval
+//�@�\�@�F�󂯎�����������EVAL���ĕԂ�
+//------------------------------------------------------------------------------
+AyaTest.Eval
+{
+	_array = SPLIT(_argv[0],C_CRLF)
+	_result = ''
+	_n = ARRAYSIZE(_array)
+	
+	for _i = 0 ; _i < _n ; _i++ {
+		if _array[_i] {
+			_result += EVAL(_array[_i])
+		}
+	}
+	_result
+}
+
+
+//******************************************************************************
+//request
+//******************************************************************************
+//------------------------------------------------------------------------------
+//�֐����Frequest
+//�@�\�@�F�󂯎�����������PLUGIN���N�G�X�g�w�b�_�Ƃ��ĉ�͂�����A
+//        OnRequest�����������܂�
+//------------------------------------------------------------------------------
+request
+{
+	//For TEST
+	//test(_argv[0])
+	//return
+	
+	if SUBSTR(_argv[0],0,3) == '?? ' { //�ʂł̃e�X�g�p
+		'!! ' + JOIN(AyaTest.Eval(ERASE(_argv[0],0,3)),',')
+		return
+	}
+	
+	_reqdata = _argv[0]
+	_linestart = 0
+	_lineend = STRSTR(_reqdata, C_CRLF, _linestart)
+	
+	if _lineend <= 0 {
+		//1�s�ڂ���Ȃ��I
+		"PLUGIN/2.0 400 Bad Request%(C_CRLF)Charset: %(S_CHARSET)%(C_CRLF2)"
+		return
+	}
+	_lin = SUBSTR(_reqdata,_linestart,(_lineend - _linestart))
+
+	// ���N�G�X�g��ʂƃv���g�R�����̎擾�@�G���[�Ȃ�400
+	REQ.COMMAND  = _lin[0," PLUGIN"]
+	REQ.PROTOCOL = "PLUGIN" + _lin[1," PLUGIN"]
+
+	// ���N�G�X�g�w�b�_�̎擾
+	var.req.key   = IARRAY
+	var.req.value = IARRAY
+	
+	_linenum = 0
+	_idparsed = 0
+	
+	status = ''
+	
+	while _lineend > _linestart {
+		//�s����
+		_linestart = _lineend + 2
+		_lineend = STRSTR(_reqdata, C_CRLF, _linestart)
+		
+		//��s�������݂͂���Ȃ�����
+		if _lineend <= _linestart {
+			break
+		}
+		
+		_linenum += 1
+		
+		_lin = SUBSTR(_reqdata,_linestart,(_lineend - _linestart))
+				
+		// �L�[�ƒl���擾
+		_len = STRLEN(_lin)
+		_pos = STRSTR(_lin,": ",0)
+		var.req.key ,= (_key = SUBSTR(_lin,0,_pos))
+		_value       = SUBSTR(_lin,(_pos + 2),(_len - _pos - 2))
+
+		// �C�x���gID���̂��擾
+		if _key == "Charset" {
+			if S_CHARSET != _value {
+				void SETSETTING('charset.output',_value)
+				S_CHARSET = _value
+			}
+		}
+		elseif _key == "ID" {
+			PLUGINFW.Eventid = _value
+			// �n���h���������ꍇ�͑��Ԃ�
+			if !ISFUNC(PLUGINFW.Eventid) {
+				PLUGINFW.MakeEmptyResponse(PLUGINFW.Eventid)
+				return
+			}
+			_idparsed = 1
+		}
+		// �Z�L�����e�B���x��="External"�Ȃ瑦�Ԃ�
+		elseif _key == 'SecurityLevel' {
+			if _value == 'External' {
+				"PLUGIN/2.0 204 No Content%(C_CRLF)Charset: %(S_CHARSET)%(C_CRLF2)"
+				return
+			}
+		}
+		// �x�[�X�E�F�A���擾
+		elseif _key == 'Sender' {
+			if basewarenameex == '' {
+				basewarenameex = _value
+			}
+			basewarename = _value
+			sender = _value
+		}
+		//Status
+		elseif _key == 'Status' {
+			status = _value
+		}
+
+		// �L�[�ƒl���L��
+		if PLUGINFW.AUTO_DATA_CONVERT {
+			if ISINTSTR(_value)
+				var.req.value ,= TOINT(_value)
+			elseif ISREALSTR(_value)
+				var.req.value ,= TOREAL(_value)
+			else
+				var.req.value ,= REPLACE(_value, C_BYTE1, ",")	// �o�C�g�l1�̓J���}�����Ă��܂�
+		}
+		else {
+			var.req.value ,= TOAUTO(_value)
+		}
+	}
+	
+	OnRequest
+}
+
+//------------------------------------------------------------------------------
+//�֐����FOnRequest
+//�@�\�@�F�󂯎�������N�G�X�g�ɉ������������s���܂�
+//------------------------------------------------------------------------------
+OnRequest
+{
+	// �R�}���h�ʂɏ�������
+	case REQ.COMMAND {
+	when "NOTIFY" {
+		// NOTIFY���N�G�X�g
+		_result = PLUGINFW.RaiseIDEvent
+		"PLUGIN/2.0 200 OK%(C_CRLF)Charset: %(S_CHARSET)%(C_CRLF2)"
+	}
+
+	when "GET" {
+		// GET���N�G�X�g
+		_result = PLUGINFW.RaiseIDEvent
+		_refheader = PLUGINFW.AssembleOptionalHeader
+		
+		if _refheader == '' && _result == '' {
+			PLUGINFW.MakeEmptyResponse(PLUGINFW.Eventid)
+		}
+		else {
+			"PLUGIN/2.0 200 OK%(C_CRLF)Sender: AYA%(C_CRLF)Charset: %(S_CHARSET)%(C_CRLF)"
+			--
+			if _refheader != '' {
+				_refheader
+			}
+			--
+			if _result != '' {
+				"Script: %(_result)%(C_CRLF)"
+			}
+			--
+			C_CRLF
+		}
+	}
+
+	others
+		// ���m�̃��N�G�X�g
+		"PLUGIN/2.0 400 Bad Request%(C_CRLF2)"
+	}
+}
+
+//------------------------------------------------------------------------------
+//�֐����FPLUGINFW.AssembleOptionalHeader
+//�@�\�@�F�ԑ��p�̒ǉ��w�b�_��������쐬���܂�
+//------------------------------------------------------------------------------
+PLUGINFW.AssembleOptionalHeader
+{
+	_result = ''
+	if res_target != "" {
+		_result += "Target: %(res_target)%(C_CRLF)"
+		ERASEVAR('res_target')
+	}
+	
+	if res_event != "" {
+		_result += "Event: %(res_event)%(C_CRLF)"
+		ERASEVAR('res_event')
+	}
+	if res_event_option != "" {
+		_result += "EventOption: %(res_event_option)%(C_CRLF)"
+		ERASEVAR('res_event_option')
+	}
+	if res_script_option != "" {
+		_result += "ScriptOption: %(res_script_option)%(C_CRLF)"
+		ERASEVAR('res_script_option')
+	}
+	
+	_n = ARRAYSIZE(res_reference)
+	for _i = 0; _i < _n ; _i++ {
+		if res_reference[_i] != "" {
+			_result += "Reference%(_i): %(res_reference[_i])%(C_CRLF)"
+		}
+	}
+	ERASEVAR('res_reference')
+	
+	if res_marker != "" {
+		_result += "Marker: %(res_marker)%(C_CRLF)"
+		ERASEVAR('res_marker')
+	}
+	
+	_result
+}
+
+//------------------------------------------------------------------------------
+//�֐����FPLUGINFW.RaiseIDEvent
+//�@�\�@�F�w�肳�ꂽ���O�̊֐������s���Č��ʂ��擾���܂�
+//------------------------------------------------------------------------------
+PLUGINFW.RaiseIDEvent
+{
+	// reference �ϐ����쐬
+	PLUGINFW.MakeReferenceVariable
+	
+	_event = PLUGINFW.Eventid
+	
+	// �C�x���g������
+	_result = ''
+	if ISFUNC(_event) {
+		_result = EVAL(_event)
+	}
+	if _result != '' {
+		_result
+	}
+
+	// reference �ϐ����N���A
+	PLUGINFW.ClearReferenceVariable
+}
+
+//------------------------------------------------------------------------------
+//�֐����FPLUGINFW.MakeEmptyResponse
+//�@�\�@�F�K���Ȃ�����ۉ�����������쐬���܂�
+//------------------------------------------------------------------------------
+PLUGINFW.MakeEmptyResponse
+{
+	"PLUGIN/2.0 204 No Content%(C_CRLF)Charset: %(S_CHARSET)%(C_CRLF2)"
+}
+
+//------------------------------------------------------------------------------
+//�֐����FPLUGINFW.MakeReferenceVariable
+//�@�\�@�FReference*�w�b�_����reference*�ϐ����쐬���܂�
+//------------------------------------------------------------------------------
+PLUGINFW.MakeReferenceVariable : void
+{
+	reference               = IARRAY
+	_sz                     = ARRAYSIZE(var.req.key)
+	for _i = 0; _i < _sz; _i++ {
+		if SUBSTR(_keyname = var.req.key[_i], 0, 9) == "Reference" {
+			_refnum = TOINT(SUBSTR(_keyname, 9, 3))
+			_value = var.req.value[_i]
+			reference[_refnum] = _value
+		}
+	}
+}
+
+//------------------------------------------------------------------------------
+//�֐����FPLUGINFW.ClearReferenceVariable
+//�@�\�@�Freference*�ϐ����폜���܂�
+//------------------------------------------------------------------------------
+PLUGINFW.ClearReferenceVariable
+{
+	ERASEVAR('reference')
+}
+
+//******************************************************************************
+//�� version 3 �V�X�e���֐� / �V�X�e���ϐ��̕⊮
+//FUNCTIONEX / SAORI
+//******************************************************************************
+//------------------------------------------------------------------------------
+//�֐����FFUNCTIONLOAD
+//�@�\�@�FSAORI��ǂݍ��݂܂�
+//�����@�F_argv[0]�@ �Ώ�DLL��
+//------------------------------------------------------------------------------
+FUNCTIONLOAD
+{
+	// load�@�G���[�Ȃ甲����@�����load�Ȃ�GET Version�𑗏o����
+	_r_load = LOADLIB(_argv[0])
+	if !_r_load {
+		0
+		return
+	}
+	if _r_load == 1 {
+		if SUBSTR(PLUGINFW.SendGETVersion(_argv[0]), 0, 1) != '2' {
+			UNLOADLIB(_argv[0])
+			0
+			return
+		}
+		SAORI.DllList ,= _argv[0]
+	}
+	1
+}
+
+//------------------------------------------------------------------------------
+//�֐����FFUNCTIONEX
+//�@�\�@�FSAORI�����s���܂�
+//�����@�F_argv[0]�@ �Ώ�DLL��
+//�@�@�@�@_argv[1]�` Argument0�`
+//------------------------------------------------------------------------------
+FUNCTIONEX
+{
+	if FUNCTIONLOAD(_argv[0]) == 0 {
+		0
+		return
+	}
+
+	// ���N�G�X�g��������쐬
+	_reqheader = /
+		"EXECUTE SAORI/1.0%(C_CRLF)Charset: %(CHARSETLIBEX(_argv[0]))%(C_CRLF)Sender: AYA%(C_CRLF)SecurityLevel: Local%(C_CRLF)"
+	for _i = 1; _i < _argc; _i++ {
+		_reqheader += "Argument%(_i - 1): %(_argv[_i])%(C_CRLF)"
+	}
+	_reqheader += C_CRLF
+
+	// ���s
+	PLUGINFW.RequestLib(_argv[0], _reqheader)
+
+	if var.lib.result != ''
+		var.lib.result
+	PLUGINFW.MakeValueexVariable
+}
+
+//------------------------------------------------------------------------------
+//�֐����FSAORI
+//�@�\�@�FSAORI�����s���܂�
+//        FUNCTIONEX�̃V�m�j���B��i���ʂ����镪FUNCTIONEX���ᑬ�ɂȂ�܂����A
+//        �C�ɂ���قǂł͂���܂���B
+//------------------------------------------------------------------------------
+SAORI { FUNCTIONEX(_argv) }
+
+//------------------------------------------------------------------------------
+//�֐����FPLUGINFW.SendGETVersion
+//�@�\�@�FSAORI��GET Version�𑗏o���܂�
+//�����@�F_argv[0] SAORI�t�@�C����
+//------------------------------------------------------------------------------
+PLUGINFW.SendGETVersion
+{
+	PLUGINFW.RequestLib(_argv[0], "GET Version SAORI/1.0%(C_CRLF)Charset: %(CHARSETLIBEX(_argv[0]))%(C_CRLF)Sender: AYA%(C_CRLF2)")
+
+	LIB.STATUSCODE
+}
+
+//------------------------------------------------------------------------------
+//�֐����FPLUGINFW.RequestLib
+//�@�\�@�FSAORI�փ��N�G�X�g�𑗏o���A���ʂ𓾂܂�
+//�����@�F_argv[0] SAORI�t�@�C����
+//�@�@�@�@_argv[1] ���N�G�X�g������
+//------------------------------------------------------------------------------
+PLUGINFW.RequestLib
+{
+	LIB.PROTOCOL   = ''
+	LIB.STATUSCODE = ''
+	var.lib.key    = IARRAY
+	var.lib.value  = IARRAY
+
+	// ���N�G�X�g���o
+	_result = REQUESTLIB(_argv[0], _argv[1])
+
+	// ���ʂ̉��
+
+	// ���s�ŕ���
+	_lines = RE_SPLIT(_result, C_CRLF)
+
+	// �v���g�R�����ƌ��ʂ̎擾
+	_seppos = STRSTR(_lines[0], ' ', 0)
+	if _seppos == -1; return
+	LIB.PROTOCOL   = SUBSTR(_lines[0], 0, _seppos)
+	LIB.STATUSCODE = SUBSTR(_lines[0], _seppos + 1, STRLEN(_lines[0]) - _seppos - 1)
+
+	// ���X�|���X�w�b�_�̎擾
+	var.lib.key   = IARRAY
+	var.lib.value = IARRAY
+	var.lib.result = ''
+	_skip = 1
+	foreach _lines; _lin {
+		// 1�s�ڂ͔�΂�
+		if _skip {
+			_skip = 0
+			continue
+		}
+
+		// �L�[�ƒl���擾
+		_len         = STRLEN(_lin)
+		_pos         = STRSTR(_lin, ': ', 0)
+		var.lib.key ,= (_key = SUBSTR(_lin, 0, _pos))
+		_value       = SUBSTR(_lin, _pos + 2, _len - _pos - 2)
+		_valuecv     = ''
+
+		if PLUGINFW.AUTO_DATA_CONVERT {
+			if ISINTSTR(_value)
+				_valuecv = TOINT(_value)
+			elseif ISREALSTR(_value)
+				_valuecv = TOREAL(_value)
+			else
+				_valuecv = REPLACE(_value, C_BYTE1, ',')
+		}
+		else {
+			_valuecv = TOAUTO(_value)
+		}
+		
+		var.lib.value ,= _valuecv
+		if _key == 'Result' {
+			var.lib.result = _valuecv
+		}
+	}
+}
+
+//------------------------------------------------------------------------------
+//�֐����FPLUGINFW.MakeValueexVariable
+//�@�\�@�F���N�G�X�g�w�b�_����valueex*�ϐ����쐬���܂�
+//�����@�F_argv[0] SAORI�t�@�C����
+//�@�@�@�@_argv[1] ���N�G�X�g������
+//------------------------------------------------------------------------------
+PLUGINFW.MakeValueexVariable
+{
+	PLUGINFW.ValueexList = IARRAY
+	_sz                   = ARRAYSIZE(var.lib.key)
+	for _i = 0; _i < _sz; _i++ {
+		if SUBSTR(_keyname = var.lib.key[_i], 0, 5) == "Value" {
+			_dmy = LETTONAME(_varname = "valueex%(SUBSTR(_keyname, 5, 3))", var.lib.value[_i])
+			PLUGINFW.ValueexList ,= _varname
+		}
+	}
+}
+
+//------------------------------------------------------------------------------
+//�֐����FPLUGINFW.ClearValueexVariable
+//�@�\�@�Fvalueex*�ϐ����폜���܂�
+//------------------------------------------------------------------------------
+PLUGINFW.ClearValueexVariable
+{
+	foreach PLUGINFW.ValueexList; _exname { ERASEVAR(_exname) }
+}
+
+//------------------------------------------------------------------------------
+//�֐����FPLUGINFW.SaoriUnloadAll
+//�@�\�@�F���[�h����Ă���SAORI�����ׂ�unload���܂�
+//------------------------------------------------------------------------------
+PLUGINFW.SaoriUnloadAll
+{
+	foreach SAORI.DllList; _saori { UNLOADLIB(_saori) }
+
+	SAORI.DllList = IARRAY
+}
+
+//------------------------------------------------------------------------------
+//�֐����FPLUGINFW.RegisterTempVar
+//�@�\�@�F�I�����ɍ폜����O���[�o���ϐ���o�^���܂��B
+//------------------------------------------------------------------------------
+PLUGINFW.RegisterTempVar
+{
+	for _i = 0 ; _i < _argc ; _i++ {
+		if ASEARCH(_argv[_i],tempvarname) < 0 {
+			tempvarname ,= _argv[_i]
+		}
+	}
+}
+
+
+//******************************************************************************
+//�z�񑀍�
+//******************************************************************************
+JOIN
+{
+	if _argc <= 2 {
+		_argv[0]
+		return
+	}
+	
+	_delim = _argv[_argc - 1]
+	_argc--
+	
+	_text = _argv[0]
+	for _i = 1 ; _i < _argc ; _i++ {
+		_text += _delim
+		_text += _argv[_i]
+	}
+	_text
+}
+
+REVERSE
+{
+	_a = IARRAY
+	for _i = 0 ; _i < _argc ; _i++ {
+		_a ,= _argv[_argc-_i-1]
+	}
+	_a
+}
+
+SPLITEX
+{
+	_a = SPLIT(_argv)
+	_n = ARRAYSIZE(_a)
+	for _i = _n-1 ; _i >= 0 ; _i-- {
+		if _a[_i] == '' {
+			_a[_i] = IARRAY
+		}
+	}
+	_a
+}
+
+//******************************************************************************
+//�����n�ϐ�
+//******************************************************************************
+year    { GETTIME[0] }
+month   { GETTIME[1] }
+day     { GETTIME[2] }
+weekday { GETTIME[3] }
+hour    { GETTIME[4] }
+ampm	{ hour / 12 }
+hour12	{ hour % 12 }
+hour12ex{ if hour12 == 0; 12 ; else ; hour12 }
+minute  { GETTIME[5] }
+second  { GETTIME[6] }
+
+systemuptickcount { GETTICKCOUNT }
+systemuptime
+{
+	_highcount = GETTICKCOUNT(1)
+	if _highcount > 1
+		GETTICKCOUNT/1000
+	else
+		(_highcount*0x40000000 + (GETTICKCOUNT/2))/500
+}
+
+systemupsecond    { PLUGINFW.GetTickInfo[3] }
+systemupminute    { PLUGINFW.GetTickInfo[1] }
+systemuphour      { PLUGINFW.GetTickInfo[2] }
+
+PLUGINFW.GetTickInfo
+{
+	_result     = (IARRAY, systemuptime)
+	_result    ,= _result[0]/60
+	_result    ,= _result[1]/60
+	_result    ,= _result[0] - _result[1]*60
+	_result[1] -= _result[2]*60
+
+	_result
+}
+
+ghostuptime
+{
+	systemuptime - ghostboottime
+}
+
+//******************************************************************************
+//�������n�ϐ�
+//******************************************************************************
+memoryload         { GETMEMINFO[0] }
+memorytotalphys    { GETMEMINFO[1] }
+memoryavailphys    { GETMEMINFO[2] }
+memorytotalvirtual { GETMEMINFO[3] }
+memoryavailvirtual { GETMEMINFO[4] }
+//******************************************************************************
+//SHIORI/3.0����X�N���v�g for YAYA
+//�I�v�V�����֐�
+//******************************************************************************
+
+#define	C_CRLF2			C_CRLF+C_CRLF					/* ���s�R�[�hx2   */
+#define	C_CRLF			CHR(0xd)+CHR(0xa)				/* ���s�R�[�h     */
+#define	C_BYTE1			CHR(0x1)						/* �o�C�g�l1      */
+#define	ESCAPE_TAG_1	CHR(0x3)+CHR(0x3)
+#define	ESCAPE_TAG_2	CHR(0x4)+CHR(0x4)
+
+//******************************************************************************
+//�������E��n��
+//******************************************************************************
+
+OnSystemLoad.SHIORI3FW.OPTIONAL
+{
+}
+
+OnSystemUnload.SHIORI3FW.OPTIONAL
+{
+	ERASEVAR('SHIORI3FW.FMOCache')
+	ERASEVAR('SHIORI3FW.SakuraNameList')
+	ERASEVAR('SHIORI3FW.FMOTable')
+}
+
+//******************************************************************************
+//������X�N���v�g�^�O����
+//******************************************************************************
+
+//------------------------------------------------------------------------------
+//�֐����FSHIORI3FW.EscapeDangerousTags
+//�@�\�@�F�댯�ȃ^�O�݂̂��G�X�P�[�v�i\�t���j����B
+//------------------------------------------------------------------------------
+SHIORI3FW.EscapeDangerousTags{
+	_txt=_argv[0]
+	_txt=REPLACE(_txt,'\\',ESCAPE_TAG_1)
+	_txt=REPLACE(_txt,'\%',ESCAPE_TAG_2)
+	_txt=RE_REPLACE(_txt, /
+		'\\(?=(!\[(' + /
+		'updatebymyself|vanishbymyself|enter,passivemode|' + /
+		'leave,passivemode|lock,repaint|unlock,repaint|biff|' + /
+		'open,browser|open,mailer|raise)' + /
+		'.*?\]|\\j\[))' , /
+		'\\')
+	_txt=REPLACE(_txt,ESCAPE_TAG_2,'\%')
+	_txt=REPLACE(_txt,ESCAPE_TAG_1,'\\')
+	_txt
+}
+
+//------------------------------------------------------------------------------
+//�֐����FSHIORI3FW.EscapeAllTags
+//�@�\�@�F�S�Ă̂�����X�N���v�g�^�O���G�X�P�[�v�i\�t���j����B
+//------------------------------------------------------------------------------
+SHIORI3FW.EscapeAllTags{
+	_txt=_argv[0]
+	_txt=REPLACE(_txt,'\\',ESCAPE_TAG_1)
+	_txt=REPLACE(_txt,'\%',ESCAPE_TAG_2)
+	_txt=REPLACE(_txt,'\','\\')
+	_txt=REPLACE(_txt,'%','\%')
+	_txt=REPLACE(_txt,ESCAPE_TAG_2,'\%')
+	_txt=REPLACE(_txt,ESCAPE_TAG_1,'\\')
+	_txt
+}
+
+//******************************************************************************
+// FMO�֘A
+//******************************************************************************
+//------------------------------------------------------------------------------
+//�֐����FSHIORI3FW.IsGhostExist(�S�[�X�g���isakuraname�j[,fmoname])
+//�@�\�@�F�w�肳�ꂽ�S�[�X�g�����݂��邩���ׂ�
+//�@�@�@�@���݂��Ȃ����0�A���݂����1��Ԃ�
+//------------------------------------------------------------------------------
+SHIORI3FW.IsGhostExist
+{
+	_ghostname=_argv[0]
+	SHIORI3FW.RefreshFMOTable(_argv[1])
+	_result=ASEARCH(_ghostname,SHIORI3FW.SakuraNameList)
+	if _result == -1 {
+		0
+	}else{
+		1
+	}
+}
+
+
+//------------------------------------------------------------------------------
+//�֐����FSHIORI3FW.RefreshFMOTable(FMO����,��������G���g����HWND)
+//�@�\�@�FREADFMO�ɂ����FMO�e�[�u�������B
+/*
+FMO�̓L���b�V������A�ς���Ă��Ȃ���Ή�͍͂s���Ȃ��B
+FMO���̂��ȗ�����Ǝ����I��"Sakura"�ɂȂ�B
+��������G���g����HWND���ȗ�����ƁAsakurahwnd �ϐ������p�����B
+�i�܂莩���I�Ɏ��g�̏��͊܂܂�Ȃ��Ȃ�j
+
+�O���[�o���ϐ��FSHIORI3FW.FMOCache		FMO�̓��e�̃L���b�V���i�P���_���v�j
+�O���[�o���ϐ��FSHIORI3FW.FMOTable		FMO�̃e�[�u���i�ȈՔz��B���e�͈ȉ��j
+id|name|keroname|hwnd|kerohwnd|path|ghostpath,
+id|name|keroname|hwnd|kerohwnd|path|ghostpath,
+...
+
+�O���[�o���ϐ��FSHIORI3FW.SakuraNameList	sakuraname��񋓂����ėp�z��
+�܂��A������u��S�[�X�g�vFMO�G���g���i�ꎞ�N�����j�͂��̎��_�Ŕr�������B
+*/
+//------------------------------------------------------------------------------
+SHIORI3FW.RefreshFMOTable : void
+{
+	_fmoname=TOSTR(argv[0])
+	if _fmoname == '' {
+		_fmoname='Sakura'
+	}
+
+	_result=READFMO(_fmoname)
+	
+	if SHIORI3FW.FMOCache == _result {
+		//�ς���Ă��Ȃ���Α����ɖ߂�
+		return
+	}
+
+	//FMO�̓��e���L���b�V������
+	SHIORI3FW.FMOCache=_result
+	SHIORI3FW.FMOTable=''
+	SHIORI3FW.SakuraNameList=IARRAY
+
+	_ignorehwnd=TOSTR(_argv[1])
+	if _ignorehwnd == '' {
+		_ignorehwnd = sakurahwnd
+	}
+
+	//\r\n�ŕ���
+	_array = SPLIT(_result,C_CRLF)
+	_arraynum=ARRAYSIZE(_array)
+
+	//�ϐ�������	
+	_fmotable_temp=''
+	_id=''
+	_oldid=''
+	_name=''
+	_keroname=''
+	_hwnd=''
+	_kerohwnd=''
+	_path=''
+	_ghostpath=''
+
+	//���ʂ��[���Q���z��ɃX�g�A
+	//ssp_fmo_header_000024dc_005c094e.hwnd,6031694
+	//<------------------id----------> key  value
+	for _i=0 ; _i<_arraynum-1 ; _i++ {
+		//�ꎞ�N���S�[�X�g���ǂ����H
+		_buf=_array[_i]
+		_id=_buf[0,'.']
+		if 'SSTPVIEWER-' _in_ _id  || 'ssp_fmo_header_dummyentry' _in_ _id || 'SSSB' _in_ _id
+		{
+			//�ꎞ�N���Ȃ̂łȂɂ����Ȃ�
+		}else{
+			if _oldid == '' {
+				_oldid = _id
+			}
+			//ID���ς������ꎞ�ۑ��������o��
+			if _oldid != _id {
+				_fmotable_temp+="%(_oldid)|%(_name)|%(_keroname)|%(_hwnd)|%(_kerohwnd)|%(_path)|%(_ghostpath),"
+				_oldid = _id
+				_name=''
+				_keroname=''
+				_hwnd=''
+				_kerohwnd=''
+				_path=''
+				_ghostpath=''
+			}
+			_kvpair=_buf[1,'.']
+			_key=_kvpair[0,C_BYTE1]
+			_val=_kvpair[1,C_BYTE1]
+			
+			//�e�l���ꎞ�ۑ�
+			case _key {
+			when 'hwnd'		{_hwnd=_val}
+			when 'name'		{_name=_val}
+			when 'keroname'	{_keroname=_val}
+			when 'path'		{_path=_val}
+			when 'kerohwnd'	{_kerohwnd=_val}
+			when 'ghostpath'{_ghostpath=_val}
+			}
+		}
+	}
+	//�Ō�̃G���g���������o��
+	_fmotable_temp += "%(_id)|%(_name)|%(_keroname)|%(_hwnd)|%(_kerohwnd)|%(_path)|%(_ghostpath)"
+	
+	//��������HWND����菜���A������SakuraNameList���쐬
+	_count_temp=ARRAYSIZE(_fmotable_temp)
+	for _i=0;_i<_count_temp;_i++ {
+		_tablestr=_fmotable_temp[_i]
+		_tablehwnd=_tablestr[3,'|']
+		if _tablehwnd != _ignorehwnd {
+			SHIORI3FW.FMOTable += _tablestr+','
+			SHIORI3FW.SakuraNameList=(SHIORI3FW.SakuraNameList,_tablestr[1,'|'])
+		}
+	}
+	
+	//�Ōオ�J���}�Ȃ��菜��
+	if SUBSTR(SHIORI3FW.FMOTable,STRLEN(SHIORI3FW.FMOTable)-1,1)==',' {
+		SHIORI3FW.FMOTable=SUBSTR(SHIORI3FW.FMOTable,0,STRLEN(SHIORI3FW.FMOTable)-1)
+	}
+}
+

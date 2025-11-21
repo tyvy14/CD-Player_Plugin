@@ -1,0 +1,137 @@
+//O evento que ocorre quando você clica no menu de plugins (SSP > Menu de Desenho do Proprietário > Plugins > [Nome deste plugin]) 
+OnMenuExec : all
+{ 
+	res_marker = "Plugin CD Player"
+	
+	"\0\_q\*\b[2]Choose the track from the CD that you want to play.\n\n"
+	
+	--
+	"\![*]\q[1,OnCd1]\n/
+	\![*]\q[2,OnCd2]\n/
+	\![*]\q[3,OnCd3]\n/
+	\![*]\q[4,OnCd4]\n/
+	\![*]\q[5,OnCd5]\n/
+	\![*]\q[6,OnCd6]\n/
+	\![*]\q[7,OnCd7]\n/
+	\![*]\q[8,OnCd8]\n/
+	\![*]\q[9,OnCd9]\n/
+	\![*]\q[10,OnC10]\n/
+	\![*]\q[11,OnCd11]\n/
+	\![*]\q[12,OnCd12]\n/
+	\![*]\q[13,OnCd13]\n/
+	\![*]\q[14,OnCd14]\n/
+	\![*]\q[15,OnCd15]\n/
+	\![*]\q[Stop playing the CD.,OnCdStop]\n\n/
+	\![*]\q[Exit this menu.,OnClose]\e"
+	
+} 
+
+
+    // funções de cada faixa de CD
+
+OnCd1
+{
+	"\0\s[0]\![sound,stop]\e"
+	"\0\s[0]Starting the music.\![sound,cdplay,1]\e"
+}
+
+OnCd2
+{
+	"\0\s[0]\![sound,stop]\e"
+	"\0\s[0]Starting the music.\![sound,cdplay,2]\e"
+}
+
+OnCd3
+{
+	"\0\s[0]\![sound,stop]\e"
+	"\0\s[0]Starting the music.\![sound,cdplay,3]\e"
+}
+
+OnCd4
+{
+	"\0\s[0]\![sound,stop]\e"
+	"\0\s[0]Starting the music.\![sound,cdplay,4]\e"
+}
+
+OnCd5
+{
+	"\0\s[0]\![sound,stop]\e"
+	"\0\s[0]Starting the music.\![sound,cdplay,5]\e"
+}
+
+OnCd6
+{
+	"\0\s[0]\![sound,stop]\e"
+	"\0\s[0]Starting the music.\![sound,cdplay,6]\e"
+}
+
+OnCd7
+{
+	"\0\s[0]\![sound,stop]\e"
+	"\0\s[0]Starting the music.\![sound,cdplay,7]\e"
+}
+
+OnCd8
+{
+	"\0\s[0]\![sound,stop]\e"
+	"\0\s[0]Starting the music.\![sound,cdplay,8]\e"
+}
+
+OnCd9
+{
+	"\0\s[0]\![sound,stop]\e"
+	"\0\s[0]Starting the music.\![sound,cdplay,9]\e"
+}
+
+OnCd10
+{
+	"\0\s[0]\![sound,stop]\e"
+	"\0\s[0]Starting the music.\![sound,cdplay,10]\e"
+}
+
+OnCd11
+{
+	"\0\s[0]\![sound,stop]\e"
+	"\0\s[0]Starting the music.\![sound,cdplay,11]\e"
+}
+
+OnCd12
+{
+	"\0\s[0]\![sound,stop]\e"
+	"\0\s[0]Starting the music.\![sound,cdplay,12]\e"
+}
+
+OnCd13
+{
+	"\0\s[0]\![sound,stop]\e"
+	"\0\s[0]Starting the music.\![sound,cdplay,13]\e"
+}
+
+OnCd14
+{
+	"\0\s[0]\![sound,stop]\e"
+	"\0\s[0]Starting the music.\![sound,cdplay,14]\e"
+}
+
+OnCd15
+{
+	"\0\s[0]\![sound,stop]\e"
+	"\0\s[0]Starting the music.\![sound,cdplay,15]\e"
+}
+
+OnCdStop
+{
+    "\0\s[0]\![sound,stop]\e"
+}
+
+OnClose
+{
+    "\e"
+}
+
+
+//Versão do plugin
+version
+{
+	"CD Player/1.0"
+}

@@ -1,0 +1,19 @@
+﻿//Conjunto de caracteres 
+charset,UTF-8
+
+//Nome público do plugin
+name,CD Player
+
+//Nome do autor do plugin(sem caracteres especias ou letras maiusculas)
+craftman,tyvy
+
+//Nome do arquivo DLL do plugin 
+filename,yaya.dll
+
+//ID do Plugin 
+// Pode ser gerado usando http://www.famkruithof.net/uuid/uuidgen 
+//Uma vez escrito, não alterar 
+id,97F1D211-D67F-4A7B-BB3E-E29D3C336D95
+
+//URL do autor
+craftmanurl,https://github.com/tyvy14

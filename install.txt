@@ -1,0 +1,7 @@
+//Conjunto de caracteres 
+charset,UTF-8
+type,plugin
+//Nome do Plugin
+name,CD Player
+//Nome do diretorio do plugin
+directory,CD-Player

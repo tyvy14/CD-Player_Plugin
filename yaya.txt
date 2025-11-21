@@ -1,0 +1,11 @@
+//Conjunto de caracteres 
+charset.dic, UTF-8
+charset.output, UTF-8
+charset.file, UTF-8
+charset.save, UTF-8
+charset.extension, UTF-8
+
+
+//Dicionários do sistema que vão ser usados neste projeto
+dic, yaya_plugin2.dic
+dic, yaya_plugin_main.dic
