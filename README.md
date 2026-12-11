@@ -27,23 +27,6 @@ Click on the plugins menu (`[your Ukagaka baseware] > Owner Drawing Menu > Plugi
 ## Known Issues / Problemas Conhecidos
 
 - **Compatibility (Wine/PlayOnMac)**: The plugin may not function correctly when running SSP via PlayOnMac or other Wine-based layers, as these environments often have difficulty mapping physical hardware drives to the emulated environment.
----
-
-## Third-Party Credits / Créditos de Terceiros
-
-This plugin utilizes the **YAYA** (Yet Another AYA) interpreter and associated libraries.
-
-### YAYA Interpreter
-- **Copyright**: (c) 2007-, 整備班 (Seibi-han).
-- **Original Author**: umeici.
-- **License**: AYA Ver.5 (Special terms for Ukagaka-related software).
-- **Project Page**: http://ms.shillest.net/
-
-### Included Libraries
-- **Babel (Character Encoding)**: http://tricklib.com/cxx/ex/babel/
-- **DEELX (Regular Expression Engine)**: http://www.regexlab.com/en/deelx/
-
-> **Licensing Note**: In accordance with YAYA's terms for Ukagaka ghosts and related utilities, this software is distributed under the AYA Ver.5 license terms. It may be used freely, and files may be redistributed or modified as part of other configurations. The authors assume no liability for any damages resulting from its use.
 
 ---
 
